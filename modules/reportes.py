@@ -3,7 +3,6 @@ from tkinter import messagebox, filedialog
 from tksheet import Sheet
 from datetime import datetime
 import pandas as pd
-import os
 from core.database import get_connection
 
 
@@ -89,103 +88,29 @@ class ReportesModule:
         return s
 
     def generar(self):
-        desde = self.e_desde.get().strip()
-        hasta = self.e_hasta.get().strip()
-        ven_filtro = self.cb_ven.get()
-
-        conn = get_connection(self.app.ruta_db)
-
-        ven_cond = "" if ven_filtro == "Todos" else f" AND vendedor='{ven_filtro}'"
-        query_base = f"SELECT * FROM ventas WHERE tipo='Venta' AND fecha BETWEEN '{desde}' AND '{hasta} 23:59:59'{ven_cond}"
-
-        df_v = pd.read_sql(query_base, conn)
-        df_g = pd.read_sql(f"SELECT * FROM gastos WHERE fecha BETWEEN '{desde}' AND '{hasta}'", conn)
-        df_det = pd.read_sql(
-            f"SELECT dv.*, v.fecha, v.cliente, v.vendedor FROM detalle_ventas dv "
-            f"JOIN ventas v ON dv.id_venta=v.id "
-            f"WHERE v.tipo='Venta' AND v.fecha BETWEEN '{desde}' AND '{hasta} 23:59:59'{ven_cond}", conn
+        # TODO(fase1-web): reimplementar con JOINs a clientes/vendedores por cliente_id/vendedor_id
+        messagebox.showinfo(
+            "Aura",
+            "Generación de reportes deshabilitada temporalmente.\n"
+            "Disponible en la versión web con filtros interactivos (Fase 3)."
         )
-        df_vend = pd.read_sql("SELECT * FROM vendedores", conn)
-        conn.close()
-
-        total_ventas = df_v['total'].sum() if not df_v.empty else 0
-        n_trans = len(df_v)
-        ticket_prom = (total_ventas / n_trans) if n_trans > 0 else 0
-        total_gastos = df_g['monto'].sum() if not df_g.empty else 0
-
-        self.cards["Ventas Totales"].configure(text=f"${total_ventas:,.2f}")
-        self.cards["N° Transacciones"].configure(text=str(n_trans))
-        self.cards["Ticket Promedio"].configure(text=f"${ticket_prom:,.2f}")
-        self.cards["Gastos del Período"].configure(text=f"${total_gastos:,.2f}")
-
-        if not df_v.empty:
-            df_v['dia'] = df_v['fecha'].str[:10]
-            por_fecha = df_v.groupby('dia').agg(
-                ventas=('id', 'count'), total=('total', 'sum')
-            ).reset_index()
-            por_fecha['ticket'] = por_fecha['total'] / por_fecha['ventas']
-            self.tab_fecha.set_sheet_data(por_fecha.values.tolist())
-        else:
-            self.tab_fecha.set_sheet_data([])
-
-        if not df_det.empty:
-            rank = df_det.groupby(['sku', 'producto']).agg(
-                unidades=('cant', 'sum'), total=('subtotal', 'sum')
-            ).reset_index().sort_values('total', ascending=False)
-            total_gral = rank['total'].sum()
-            rank['pct'] = (rank['total'] / total_gral * 100).round(1).astype(str) + '%'
-            self.tab_productos.set_sheet_data(rank.values.tolist())
-        else:
-            self.tab_productos.set_sheet_data([])
-
-        if not df_v.empty and not df_vend.empty:
-            filas = []
-            for _, vend in df_vend.iterrows():
-                ventas_vend = df_v[df_v['vendedor'] == vend['nombre']]
-                monto = ventas_vend['total'].sum()
-                n = len(ventas_vend)
-                com_pct = vend['comision']
-                com_monto = monto * com_pct / 100
-                premio = vend['premio'] if monto >= vend['objetivo'] else 0
-                filas.append([vend['nombre'], n, f"{monto:.2f}", f"{com_pct}%",
-                               f"{com_monto:.2f}", f"{premio:.2f}"])
-            self.tab_comisiones.set_sheet_data(filas)
-        else:
-            self.tab_comisiones.set_sheet_data([])
-
-        if not df_v.empty:
-            cols = ['id', 'fecha', 'cliente', 'vendedor', 'total', 'metodo']
-            self.tab_detalle.set_sheet_data(df_v[cols].values.tolist())
-
-        if not df_v.empty:
-            por_cli = df_v.groupby('cliente').agg(
-                cant=('id', 'count'), total=('total', 'sum')
-            ).reset_index()
-            por_cli['ticket'] = (por_cli['total'] / por_cli['cant']).round(2)
-            por_cli = por_cli.sort_values('total', ascending=False)
-            self.tab_clientes.set_sheet_data(por_cli.values.tolist())
-
-        self._last_data = {'ventas': df_v, 'detalle': df_det, 'gastos': df_g}
 
     def exportar_excel(self):
         if not self._last_data:
             messagebox.showwarning("Aura", "Primero genere un reporte.")
             return
-        path = filedialog.asksaveasfilename(
-            defaultextension=".xlsx",
-            filetypes=[("Excel", "*.xlsx")],
-            initialfile=f"Reporte_{datetime.now().strftime('%Y%m%d')}.xlsx"
-        )
-        if not path:
-            return
         try:
+            path = filedialog.asksaveasfilename(
+                defaultextension=".xlsx",
+                filetypes=[("Excel", "*.xlsx")],
+                initialfile=f"Reporte_{datetime.now().strftime('%Y%m%d')}.xlsx"
+            )
+            if not path:
+                return
             with pd.ExcelWriter(path, engine='openpyxl') as writer:
-                if not self._last_data['ventas'].empty:
-                    self._last_data['ventas'].to_excel(writer, sheet_name='Ventas', index=False)
-                if not self._last_data['detalle'].empty:
-                    self._last_data['detalle'].to_excel(writer, sheet_name='Detalle', index=False)
-                if not self._last_data['gastos'].empty:
-                    self._last_data['gastos'].to_excel(writer, sheet_name='Gastos', index=False)
+                for sheet_name, df in self._last_data.items():
+                    if not df.empty:
+                        df.to_excel(writer, sheet_name=sheet_name, index=False)
             messagebox.showinfo("Aura", f"Exportado en:\n{path}")
         except Exception as e:
             messagebox.showerror("Aura", f"Error al exportar: {e}")

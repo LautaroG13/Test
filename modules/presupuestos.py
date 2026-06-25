@@ -1,8 +1,6 @@
 import customtkinter as ctk
 from tkinter import messagebox
 from tksheet import Sheet
-from utils.helpers import open_file
-from core.pdf_engine import generate_presupuesto_pdf
 from core.database import get_connection
 
 
@@ -34,34 +32,21 @@ class PresupuestosModule:
         return data[r][0] if data else None
 
     def _reimprimir(self):
-        v_id = self._get_selected_id()
-        if not v_id:
-            return
-        conn = get_connection(self.app.ruta_db)
-        cursor = conn.cursor()
-        cursor.execute("SELECT cliente, total, vendedor, observacion FROM ventas WHERE id=?", (v_id,))
-        v = cursor.fetchone()
-        cursor.execute("SELECT sku, producto, cant, precio, subtotal FROM detalle_ventas WHERE id_venta=?", (v_id,))
-        items = cursor.fetchall()
-        conn.close()
-        if v:
-            conn = get_connection(self.app.ruta_db)
-            path = generate_presupuesto_pdf(
-                self.app.ruta_base, self.app.ruta_logo_empresa, conn,
-                v_id, v[0], v[1], v[2], items, "PRESUPUESTO", v[3] or ""
-            )
-            conn.close()
-            open_file(path)
+        # TODO(fase1-web): reimplementar con JOIN cliente_id/vendedor_id → nombres
+        messagebox.showinfo("Aura", "Reimpresión disponible en la versión web (Fase 1).")
 
     def _cancelar(self):
         v_id = self._get_selected_id()
         if v_id and messagebox.askyesno("Aura", f"¿Eliminar presupuesto ID {v_id}?"):
-            conn = get_connection(self.app.ruta_db)
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM ventas WHERE id=?", (v_id,))
-            cursor.execute("DELETE FROM detalle_ventas WHERE id_venta=?", (v_id,))
-            conn.commit(); conn.close()
-            self.app.refresh_all_data()
+            try:
+                conn = get_connection(self.app.ruta_db)
+                cursor = conn.cursor()
+                cursor.execute("DELETE FROM ventas WHERE id=?", (v_id,))
+                cursor.execute("DELETE FROM detalle_ventas WHERE id_venta=?", (v_id,))
+                conn.commit(); conn.close()
+                self.app.refresh_all_data()
+            except Exception as e:
+                messagebox.showerror("Aura", f"Error: {e}")
 
     def set_data(self, data):
         self.tabla.set_sheet_data(data)

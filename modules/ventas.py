@@ -1,11 +1,7 @@
-import sqlite3
 import customtkinter as ctk
 from tkinter import messagebox
 from tksheet import Sheet
-from datetime import datetime
-from utils.helpers import safe_float, safe_int, open_file
-from core.pdf_engine import generate_presupuesto_pdf
-from core.database import get_connection
+from utils.helpers import safe_float, safe_int
 
 
 class VentasModule:
@@ -102,59 +98,12 @@ class VentasModule:
             pass
 
     def _finalizar(self, modo: str):
-        try:
-            t_str = self.l_tot.cget("text").replace("TOTAL: $", "").replace(",", "").strip()
-            tot = safe_float(t_str)
-            cli = self.cb_cli.get()
-            ven = self.cb_ven.get()
-            items = self.tabla.get_sheet_data()
-            obs = self.e_obs.get()
-            if not items or tot <= 0:
-                return
-
-            conn = get_connection(self.app.ruta_db)
-            cursor = conn.cursor()
-            dv = safe_float(self.e_desc.get())
-            tipo = 'Presupuesto' if modo == 'Presupuesto' else 'Venta'
-
-            cursor.execute(
-                "INSERT INTO ventas (fecha, cliente, total, metodo, vendedor, tipo, desc_rec, observacion) "
-                "VALUES (?,?,?,?,?,?,?,?)",
-                (datetime.now().strftime("%Y-%m-%d %H:%M"), cli, tot, modo, ven, tipo, dv, obs)
-            )
-            v_id = cursor.lastrowid
-
-            for r in items:
-                if len(r) >= 5:
-                    cursor.execute("INSERT INTO detalle_ventas VALUES (?,?,?,?,?,?)",
-                                   (v_id, r[0], r[1], safe_int(r[2]), safe_float(r[3]), safe_float(r[4])))
-                    if modo != "Presupuesto":
-                        cursor.execute("UPDATE productos SET stock = stock - ? WHERE sku=?",
-                                       (safe_int(r[2]), r[0]))
-
-            if modo == "Deuda":
-                cursor.execute(
-                    "INSERT INTO cta_corriente (fecha, cliente, concepto, monto) VALUES (?,?,?,?)",
-                    (datetime.now().strftime("%Y-%m-%d"), cli, f"Venta ID {v_id}", tot)
-                )
-
-            conn.commit()
-
-            if modo == "Presupuesto":
-                path = generate_presupuesto_pdf(
-                    self.app.ruta_base, self.app.ruta_logo_empresa, conn,
-                    v_id, cli, tot, ven, items, "PRESUPUESTO", obs
-                )
-                open_file(path)
-
-            conn.close()
-            messagebox.showinfo("Aura", "Registro exitoso")
-            self.tabla.set_sheet_data([])
-            self.e_obs.delete(0, 'end')
-            self._recalc()
-            self.app.refresh_all_data()
-        except Exception as e:
-            messagebox.showerror("Aura Error", f"Fallo: {e}")
+        # TODO(fase1-web): reimplementar en services/ventas.py con cliente_id / vendedor_id
+        messagebox.showinfo(
+            "Aura",
+            "Registro de ventas deshabilitado temporalmente.\n"
+            "Funcionalidad disponible en la versión web (Fase 1)."
+        )
 
     def update_combos(self, clientes, vendedores, productos):
         self.cb_cli.configure(values=clientes)

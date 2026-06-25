@@ -34,7 +34,10 @@ class UsuariosModule:
             return
         conn = get_connection(self.app.ruta_db)
         cursor = conn.cursor()
-        cursor.execute("INSERT OR REPLACE INTO usuarios VALUES (?,?,?)", (u, hash_password(p), self.cb_rol.get()))
+        cursor.execute(
+            "INSERT OR REPLACE INTO usuarios (usuario, pass, rol) VALUES (?,?,?)",
+            (u, hash_password(p), self.cb_rol.get())
+        )
         conn.commit(); conn.close()
         self.e_usuario.delete(0, 'end')
         self.e_pass.delete(0, 'end')
@@ -42,5 +45,6 @@ class UsuariosModule:
         self.app.refresh_all_data()
 
     def set_data(self, data):
-        safe = [[r[0], r[2]] for r in data if len(r) >= 3]
+        # schema: id, usuario, pass, rol — show usuario (r[1]) and rol (r[3])
+        safe = [[r[1], r[3]] for r in data if len(r) >= 4]
         self.tabla.set_sheet_data(safe)

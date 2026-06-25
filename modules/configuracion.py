@@ -40,8 +40,11 @@ class ConfiguracionModule:
         vals = [e.get() for e in self.entries.values()]
         conn = get_connection(self.app.ruta_db)
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM configuracion")
-        cursor.execute("INSERT INTO configuracion VALUES (?,?,?,?,?,?,?)", tuple(vals))
+        cursor.execute(
+            "INSERT OR REPLACE INTO configuracion "
+            "(id, empresa, cuit, direccion, telefono, mail, inicio, provincia) "
+            "VALUES (1,?,?,?,?,?,?,?)", tuple(vals)
+        )
         conn.commit(); conn.close()
         messagebox.showinfo("Aura", "Configuración guardada")
 
@@ -55,7 +58,9 @@ class ConfiguracionModule:
     def load_config(self, conf_row):
         if conf_row is None:
             return
+        # conf_row: [id, empresa, cuit, direccion, telefono, mail, inicio, provincia]
+        # skip index 0 (id), map entries to indices 1..7
         for i, (key, entry) in enumerate(self.entries.items()):
-            if i < len(conf_row):
-                entry.delete(0, 'end')
-                entry.insert(0, str(conf_row[i]) if conf_row[i] else "")
+            val = conf_row[i + 1] if i + 1 < len(conf_row) else None
+            entry.delete(0, 'end')
+            entry.insert(0, str(val) if val else "")

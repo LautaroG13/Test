@@ -37,7 +37,10 @@ class VendedoresModule:
              safe_float(self.e_premio.get()))
         conn = get_connection(self.app.ruta_db)
         cursor = conn.cursor()
-        cursor.execute("INSERT OR REPLACE INTO vendedores VALUES (?,?,?,?)", v)
+        cursor.execute(
+            "INSERT OR REPLACE INTO vendedores (nombre, comision, objetivo, premio) "
+            "VALUES (?,?,?,?)", v
+        )
         conn.commit(); conn.close()
         self.app.refresh_all_data()
 

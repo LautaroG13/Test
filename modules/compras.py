@@ -1,9 +1,7 @@
 import customtkinter as ctk
 from tkinter import messagebox
 from tksheet import Sheet
-from datetime import datetime
-from utils.helpers import safe_float, safe_int, open_file
-from core.pdf_engine import generate_compra_pdf
+from utils.helpers import safe_float, safe_int
 from core.database import get_connection
 
 
@@ -110,43 +108,12 @@ class ComprasModule:
         self.l_total.configure(text=f"TOTAL: ${total:.2f}")
 
     def _confirmar(self):
-        proveedor = self.cb_prov.get()
-        items = self.tabla_carrito.get_sheet_data()
-        if not proveedor or not items:
-            messagebox.showwarning("Aura", "Seleccione proveedor e ingrese items.")
-            return
-        try:
-            total = sum(safe_float(r[4]) for r in items if len(r) >= 5)
-            obs = self.e_obs.get()
-            conn = get_connection(self.app.ruta_db)
-            cursor = conn.cursor()
-            cursor.execute(
-                "INSERT INTO compras (fecha, proveedor, total, estado, observacion) VALUES (?,?,?,?,?)",
-                (datetime.now().strftime("%Y-%m-%d %H:%M"), proveedor, total, "Recibido", obs)
-            )
-            c_id = cursor.lastrowid
-            for r in items:
-                if len(r) >= 5:
-                    sku, nombre, cant, costo_u, sub = r[0], r[1], safe_int(r[2]), safe_float(r[3]), safe_float(r[4])
-                    cursor.execute(
-                        "INSERT INTO detalle_compras VALUES (?,?,?,?,?,?)",
-                        (c_id, sku, nombre, cant, costo_u, sub)
-                    )
-                    cursor.execute(
-                        "UPDATE productos SET stock = stock + ?, costo=?, margen=CASE WHEN ? > 0 THEN ROUND(((p_venta/?) - 1)*100, 2) ELSE margen END WHERE sku=?",
-                        (cant, costo_u, costo_u, costo_u, sku)
-                    )
-            conn.commit()
-            compra_items = [(r[0], r[1], r[2], r[3], r[4]) for r in items]
-            path = generate_compra_pdf(self.app.ruta_base, self.app.ruta_logo_empresa, conn,
-                                       c_id, proveedor, total, compra_items, obs)
-            conn.close()
-            open_file(path)
-            messagebox.showinfo("Aura", f"Compra #{c_id} registrada. Stock actualizado.")
-            self._limpiar()
-            self.app.refresh_all_data()
-        except Exception as e:
-            messagebox.showerror("Aura", f"Error: {e}")
+        # TODO(fase1-web): reimplementar en services/compras.py con proveedor_id
+        messagebox.showinfo(
+            "Aura",
+            "Registro de compras deshabilitado temporalmente.\n"
+            "Funcionalidad disponible en la versión web (Fase 1)."
+        )
 
     def _limpiar(self):
         self.tabla_carrito.set_sheet_data([])
@@ -157,13 +124,19 @@ class ComprasModule:
         nom = self.e_p_nom.get().strip()
         if not nom:
             return
-        v = (nom, self.e_p_cuit.get(), self.e_p_dir.get(),
-             self.e_p_tel.get(), self.e_p_mail.get(), self.e_p_cont.get())
-        conn = get_connection(self.app.ruta_db)
-        cursor = conn.cursor()
-        cursor.execute("INSERT OR REPLACE INTO proveedores VALUES (?,?,?,?,?,?)", v)
-        conn.commit(); conn.close()
-        self.app.refresh_all_data()
+        try:
+            conn = get_connection(self.app.ruta_db)
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT OR REPLACE INTO proveedores (nombre, cuit, direccion, tel, mail, contacto) "
+                "VALUES (?,?,?,?,?,?)",
+                (nom, self.e_p_cuit.get(), self.e_p_dir.get(),
+                 self.e_p_tel.get(), self.e_p_mail.get(), self.e_p_cont.get())
+            )
+            conn.commit(); conn.close()
+            self.app.refresh_all_data()
+        except Exception as e:
+            messagebox.showerror("Aura", f"Error al guardar proveedor: {e}")
 
     def update_data(self, productos, proveedores, historial):
         self.cb_prod.configure(values=productos)

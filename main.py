@@ -169,13 +169,22 @@ class AuraERP:
         prov_df = pd.read_sql("SELECT nombre FROM proveedores", conn)
         proveedores = prov_df['nombre'].tolist() if not prov_df.empty else []
 
-        comp_df = pd.read_sql("SELECT id, fecha, proveedor, total, estado FROM compras", conn)
+        comp_df = pd.read_sql(
+            "SELECT c.id, c.fecha, p.nombre AS proveedor, c.total, c.estado "
+            "FROM compras c LEFT JOIN proveedores p ON c.proveedor_id = p.id",
+            conn
+        )
 
         g_df = pd.read_sql("SELECT fecha, gasto, monto, observacion FROM gastos", conn)
         self.mod_gastos.set_data(g_df.values.tolist())
 
         pre_df = pd.read_sql(
-            "SELECT id, fecha, cliente, total, metodo, vendedor FROM ventas WHERE tipo='Presupuesto'", conn
+            "SELECT v.id, v.fecha, cl.nombre AS cliente, v.total, v.metodo, ve.nombre AS vendedor "
+            "FROM ventas v "
+            "LEFT JOIN clientes cl ON v.cliente_id = cl.id "
+            "LEFT JOIN vendedores ve ON v.vendedor_id = ve.id "
+            "WHERE v.tipo = 'Presupuesto'",
+            conn
         )
         self.mod_presupuestos.set_data(pre_df.values.tolist())
 

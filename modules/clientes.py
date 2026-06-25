@@ -37,7 +37,10 @@ class ClientesModule:
             return
         conn = get_connection(self.app.ruta_db)
         cursor = conn.cursor()
-        cursor.execute("INSERT OR REPLACE INTO clientes VALUES (?,?,?,?,?,?)", v)
+        cursor.execute(
+            "INSERT OR REPLACE INTO clientes (nombre, fiscal, cuit, direccion, tel, mail) "
+            "VALUES (?,?,?,?,?,?)", v
+        )
         conn.commit(); conn.close()
         self.app.refresh_all_data()
 
