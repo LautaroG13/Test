@@ -1,2 +1,7 @@
 *.pyc
 __pycache__/
+
+# Base de datos local — no commitear datos reales
+*.db
+*.sqlite
+*.sqlite3
