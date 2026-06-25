@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aura ERP</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e1a;
+    --card: #161b2e;
+    --entry: #1f253d;
+    --accent: #2ecc71;
+    --red: #e74c3c;
+    --blue: #3498db;
+    --text: #e0e4f0;
+    --muted: #5c6691;
+  }
+
+  body { background: var(--bg); color: var(--text); font-family: Arial, sans-serif; min-height: 100vh; }
+
+  /* ── Login ── */
+  #login-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; gap: 12px;
+  }
+  #login-screen h1 { color: var(--accent); font-size: 2rem; margin-bottom: 16px; }
+  #login-screen input {
+    width: 300px; padding: 12px 16px; border: none; border-radius: 8px;
+    background: var(--entry); color: var(--text); font-size: 1rem; text-align: center;
+  }
+  #login-screen button {
+    width: 300px; padding: 12px; background: var(--accent); color: #000;
+    border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer;
+    margin-top: 8px;
+  }
+  #login-error { color: var(--red); font-size: 0.9rem; }
+
+  /* ── App shell ── */
+  #app { display: none; flex-direction: column; min-height: 100vh; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); padding: 0 24px; height: 56px;
+  }
+  header span { font-weight: bold; font-size: 0.95rem; }
+  header button {
+    background: var(--red); color: #fff; border: none; border-radius: 6px;
+    padding: 6px 14px; cursor: pointer; font-size: 0.85rem;
+  }
+
+  nav {
+    display: flex; gap: 4px; background: var(--card);
+    padding: 8px 16px; border-top: 1px solid #1f253d; flex-wrap: wrap;
+  }
+  nav button {
+    background: transparent; color: var(--muted); border: none;
+    padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+  }
+  nav button.active, nav button:hover { background: var(--accent); color: #000; font-weight: bold; }
+
+  main { flex: 1; padding: 24px; }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Cards row ── */
+  .cards { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .card {
+    background: var(--card); border-radius: 12px; padding: 20px 28px;
+    flex: 1; min-width: 180px;
+  }
+  .card .label { color: var(--muted); font-size: 0.8rem; font-weight: bold; margin-bottom: 8px; }
+  .card .value { font-size: 1.6rem; font-weight: bold; }
+
+  /* ── Filters row ── */
+  .filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .filters label { color: var(--muted); font-size: 0.85rem; }
+  .filters input, .filters select {
+    background: var(--entry); color: var(--text); border: none; border-radius: 6px;
+    padding: 8px 12px; font-size: 0.85rem;
+  }
+  .btn { padding: 8px 18px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: bold; }
+  .btn-accent { background: var(--accent); color: #000; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-dark { background: #34495e; color: #fff; }
+
+  /* ── Table ── */
+  .tbl-wrap { overflow-x: auto; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  thead tr { background: var(--entry); }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #1f253d; }
+  tbody tr:hover { background: #1a2035; }
+
+  /* ── Form card ── */
+  .form-card {
+    background: var(--card); border-radius: 12px; padding: 24px;
+    max-width: 560px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .form-card h3 { color: var(--accent); margin-bottom: 4px; }
+  .form-card label { color: var(--muted); font-size: 0.8rem; margin-bottom: 2px; display: block; }
+  .form-card input, .form-card select {
+    width: 100%; background: var(--entry); color: var(--text); border: none;
+    border-radius: 6px; padding: 10px 12px; font-size: 0.9rem;
+  }
+  .form-row { display: flex; gap: 12px; }
+  .form-row > * { flex: 1; }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--accent); color: #000;
+    padding: 12px 20px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;
+    display: none; z-index: 999;
+  }
+  #toast.error { background: var(--red); color: #fff; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <h1>AURA ERP</h1>
+  <input id="l-user" placeholder="Usuario" autocomplete="username">
+  <input id="l-pass" placeholder="Contraseña" type="password" autocomplete="current-password">
+  <button onclick="doLogin()">ENTRAR AL SISTEMA</button>
+  <span id="login-error"></span>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <span id="hdr-user"></span>
+    <button onclick="logout()">Cerrar Sesión</button>
+  </header>
+  <nav id="nav"></nav>
+  <main>
+    <div id="page-dashboard" class="page">
+      <div class="cards">
+        <div class="card"><div class="label">VENTAS HOY</div><div class="value" id="d-ventas" style="color:#2ecc71">$0</div></div>
+        <div class="card"><div class="label">TRANSACCIONES</div><div class="value" id="d-trans" style="color:#3498db">0</div></div>
+        <div class="card"><div class="label">TICKET PROMEDIO</div><div class="value" id="d-ticket" style="color:#9b59b6">$0</div></div>
+        <div class="card"><div class="label">GASTOS HOY</div><div class="value" id="d-gastos" style="color:#e74c3c">$0</div></div>
+      </div>
+      <div class="cards">
+        <div class="card"><div class="label">BAJO STOCK</div><div class="value" id="d-stock" style="color:#e67e22">0 productos</div></div>
+        <div class="card"><div class="label">CTA. CORRIENTE</div><div class="value" id="d-cta" style="color:#e74c3c">$0 pendiente</div></div>
+      </div>
+    </div>
+
+    <div id="page-ventas" class="page">
+      <div class="filters">
+        <label>Desde <input type="date" id="v-desde"></label>
+        <label>Hasta <input type="date" id="v-hasta"></label>
+        <label>Tipo
+          <select id="v-tipo">
+            <option value="">Todos</option>
+            <option>Pagado</option>
+            <option>Deuda</option>
+            <option>Presupuesto</option>
+          </select>
+        </label>
+        <button class="btn btn-accent" onclick="loadVentas()">BUSCAR</button>
+        <button class="btn btn-blue" onclick="showPage('nueva-venta')">+ NUEVA VENTA</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Total</th><th>Método</th><th>Tipo</th><th></th></tr></thead>
+          <tbody id="v-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="page-nueva-venta" class="page">
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
+        <div class="form-card" style="max-width:400px">
+          <h3>Nueva Venta</h3>
+          <label>Cliente</label><select id="nv-cliente"><option value="">-- Sin cliente --</option></select>
+          <label>Vendedor</label><select id="nv-vendedor"><option value="">-- Sin vendedor --</option></select>
+          <label>Método de pago</label>
+          <select id="nv-metodo">
+            <option>Efectivo</option><option>Transferencia</option><option>Tarjeta Débito</option>
+            <option>Tarjeta Crédito</option><option>Cheque</option>
+          </select>
+          <label>Tipo</label>
+          <select id="nv-tipo"><option>Pagado</option><option>Deuda</option><option>Presupuesto</option></select>
+          <label>Observación</label><input id="nv-obs" placeholder="Notas...">
+          <div style="margin-top:8px;font-size:1.1rem;font-weight:bold;color:var(--accent)" id="nv-total">TOTAL: $0.00</div>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <button class="btn btn-accent" style="flex:1" onclick="confirmarVenta()">CONFIRMAR</button>
+            <button class="btn btn-dark" onclick="showPage('ventas')">CANCELAR</button>
+          </div>
+        </div>
+        <div style="flex:1;min-width:300px">
+          <div class="filters">
+            <select id="nv-prod" style="background:var(--entry);color:var(--text);border:none;border-radius:6px;padding:8px 12px;font-size:0.85rem;min-width:260px"></select>
+            <input id="nv-cant" type="number" value="1" min="1" style="width:70px;background:var(--entry);color:var(--text);border:none;border-radius:6px;padding:8px 12px;">
+            <button class="btn btn-blue" onclick="addItemVenta()">+ AÑADIR</button>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>SKU</th><th>Producto</th><th>Cant</th><th>Precio</th><th>Subtotal</th><th></th></tr></thead>
+              <tbody id="nv-items"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-cta-corriente" class="page">
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
+        <div class="form-card" style="max-width:340px">
+          <h3>Registrar Pago</h3>
+          <label>Cliente</label><select id="cta-cliente"></select>
+          <div id="cta-saldo" style="font-size:1.4rem;font-weight:bold;color:var(--red);margin:8px 0">SALDO: $0.00</div>
+          <label>Monto cobrado $</label><input id="cta-monto" type="number" min="0" step="0.01">
+          <label>Observación</label><input id="cta-obs" placeholder="Notas...">
+          <button class="btn btn-accent" onclick="registrarPago()">REGISTRAR PAGO</button>
+        </div>
+        <div style="flex:1;min-width:300px">
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Fecha</th><th>Concepto</th><th>Monto</th></tr></thead>
+              <tbody id="cta-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-reportes" class="page">
+      <div class="filters">
+        <label>Desde <input type="date" id="r-desde"></label>
+        <label>Hasta <input type="date" id="r-hasta"></label>
+        <button class="btn btn-accent" onclick="loadReportes()">GENERAR</button>
+        <button class="btn btn-dark" onclick="exportarExcel()">EXPORTAR EXCEL</button>
+      </div>
+      <div class="cards" id="r-kpis"></div>
+      <div class="tbl-wrap" style="margin-top:16px">
+        <table>
+          <thead><tr><th>Fecha</th><th>Transacciones</th><th>Monto Total</th><th>Ticket Prom.</th></tr></thead>
+          <tbody id="r-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="page-compras" class="page">
+      <div class="filters">
+        <label>Desde <input type="date" id="c-desde"></label>
+        <label>Hasta <input type="date" id="c-hasta"></label>
+        <button class="btn btn-accent" onclick="loadCompras()">BUSCAR</button>
+        <button class="btn btn-blue" onclick="showPage('nueva-compra')">+ NUEVA COMPRA</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Fecha</th><th>Proveedor</th><th>Total</th><th>Estado</th></tr></thead>
+          <tbody id="c-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="page-nueva-compra" class="page">
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
+        <div class="form-card" style="max-width:360px">
+          <h3>Nueva Compra</h3>
+          <label>Proveedor</label><select id="nc-prov"><option value="">-- Sin proveedor --</option></select>
+          <label>Observación</label><input id="nc-obs" placeholder="Notas...">
+          <div style="font-size:1.1rem;font-weight:bold;color:var(--accent);margin:8px 0" id="nc-total">TOTAL: $0.00</div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-accent" style="flex:1" onclick="confirmarCompra()">CONFIRMAR</button>
+            <button class="btn btn-dark" onclick="showPage('compras')">CANCELAR</button>
+          </div>
+        </div>
+        <div style="flex:1;min-width:300px">
+          <div class="filters">
+            <select id="nc-prod" style="background:var(--entry);color:var(--text);border:none;border-radius:6px;padding:8px 12px;font-size:0.85rem;min-width:220px"></select>
+            <input id="nc-cant" type="number" value="1" min="1" style="width:70px;background:var(--entry);color:var(--text);border:none;border-radius:6px;padding:8px 12px;">
+            <input id="nc-costo" type="number" placeholder="Costo $" step="0.01" style="width:100px;background:var(--entry);color:var(--text);border:none;border-radius:6px;padding:8px 12px;">
+            <button class="btn btn-blue" onclick="addItemCompra()">+ AÑADIR</button>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>SKU</th><th>Producto</th><th>Cant</th><th>Costo</th><th>Subtotal</th><th></th></tr></thead>
+              <tbody id="nc-items"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let TOKEN = localStorage.getItem('aura_token') || '';
+let USER_INFO = JSON.parse(localStorage.getItem('aura_user') || 'null');
+let _clientes = [], _vendedores = [], _productos = [], _proveedores = [];
+let _nvItems = [], _ncItems = [];
+
+// ── Helpers ──────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const fmt = n => '$' + (+n || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const today = () => new Date().toISOString().slice(0, 10);
+const monthStart = () => today().slice(0, 8) + '01';
+
+function toast(msg, err = false) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = err ? 'error' : '';
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3000);
+}
+
+async function api(method, path, body) {
+  const opts = {
+    method,
+    headers: { 'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }
+  };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const res = await fetch('/api' + path, opts);
+  if (res.status === 401) { logout(); return null; }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || res.statusText);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+// ── Auth ─────────────────────────────────────────────────────────────────
+async function doLogin() {
+  const user = $('l-user').value.trim();
+  const pass = $('l-pass').value;
+  $('login-error').textContent = '';
+  try {
+    const fd = new FormData();
+    fd.append('username', user); fd.append('password', pass);
+    const res = await fetch('/api/auth/token', { method: 'POST', body: fd });
+    if (!res.ok) { $('login-error').textContent = 'Credenciales incorrectas'; return; }
+    const data = await res.json();
+    TOKEN = data.access_token;
+    USER_INFO = { usuario: user, rol: data.rol };
+    localStorage.setItem('aura_token', TOKEN);
+    localStorage.setItem('aura_user', JSON.stringify(USER_INFO));
+    startApp();
+  } catch (e) { $('login-error').textContent = 'Error de conexión'; }
+}
+$('l-pass').addEventListener('keydown', e => e.key === 'Enter' && doLogin());
+
+function logout() {
+  TOKEN = ''; USER_INFO = null;
+  localStorage.removeItem('aura_token'); localStorage.removeItem('aura_user');
+  $('app').style.display = 'none';
+  $('login-screen').style.display = 'flex';
+}
+
+// ── Navigation ───────────────────────────────────────────────────────────────
+const PAGES = [
+  { id: 'dashboard', label: 'Dashboard', onEnter: loadDashboard },
+  { id: 'ventas', label: 'Ventas', onEnter: loadVentas },
+  { id: 'cta-corriente', label: 'Cta. Corriente', onEnter: initCta },
+  { id: 'compras', label: 'Compras', onEnter: loadCompras },
+  { id: 'reportes', label: 'Reportes', onEnter: null },
+];
+
+function buildNav() {
+  const nav = $('nav');
+  nav.innerHTML = '';
+  PAGES.forEach(p => {
+    const btn = document.createElement('button');
+    btn.textContent = p.label;
+    btn.dataset.page = p.id;
+    btn.onclick = () => showPage(p.id);
+    nav.appendChild(btn);
+  });
+}
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  const page = $('page-' + id);
+  if (page) page.classList.add('active');
+  const btn = document.querySelector(`nav button[data-page="${id}"]`);
+  if (btn) btn.classList.add('active');
+  if (id === 'nueva-venta') initNuevaVenta();
+  if (id === 'nueva-compra') initNuevaCompra();
+  const p = PAGES.find(x => x.id === id);
+  if (p && p.onEnter) p.onEnter();
+}
+
+// ── App init ──────────────────────────────────────────────────────────────
+async function startApp() {
+  $('login-screen').style.display = 'none';
+  $('app').style.display = 'flex';
+  $('hdr-user').textContent = `AURA ERP  |  ${USER_INFO.usuario.toUpperCase()}  (${USER_INFO.rol.toUpperCase()})`;
+  buildNav();
+  await loadMasterData();
+  showPage('dashboard');
+}
+
+async function loadMasterData() {
+  try {
+    [_clientes, _vendedores, _productos, _proveedores] = await Promise.all([
+      api('GET', '/clientes'),
+      api('GET', '/vendedores'),
+      api('GET', '/productos'),
+      api('GET', '/compras/proveedores/'),
+    ]);
+  } catch (e) { console.error('Master data load error', e); }
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const t = today();
+    const [kpis, stock, cta] = await Promise.all([
+      api('GET', `/reportes/kpis?desde=${t}&hasta=${t}`),
+      api('GET', '/productos/bajo-stock'),
+      api('GET', '/cta-corriente/resumen'),
+    ]);
+    $('d-ventas').textContent = fmt(kpis.ventas_total);
+    $('d-trans').textContent = kpis.transacciones;
+    $('d-ticket').textContent = fmt(kpis.ticket_promedio);
+    $('d-gastos').textContent = fmt(kpis.gastos_total);
+    $('d-stock').textContent = `${stock.length} productos`;
+    const totalCta = cta.reduce((s, c) => s + c.saldo, 0);
+    $('d-cta').textContent = `${fmt(totalCta)} pendiente`;
+  } catch (e) { console.error(e); }
+}
+
+// ── Ventas ─────────────────────────────────────────────────────────────────
+async function loadVentas() {
+  const desde = $('v-desde').value || monthStart();
+  const hasta = $('v-hasta').value || today();
+  $('v-desde').value = desde; $('v-hasta').value = hasta;
+  try {
+    const tipo = $('v-tipo').value;
+    let url = `/ventas/?desde=${desde}&hasta=${hasta}`;
+    if (tipo) url += `&tipo=${encodeURIComponent(tipo)}`;
+    const rows = await api('GET', url);
+    $('v-tbody').innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.id}</td><td>${r.fecha}</td>
+        <td>${r.cliente || '—'}</td><td>${r.vendedor || '—'}</td>
+        <td>${fmt(r.total)}</td><td>${r.metodo}</td><td>${r.tipo}</td>
+        <td><button class="btn btn-red" style="padding:4px 10px;font-size:0.75rem"
+            onclick="cancelarVenta(${r.id})">✕</button></td>
+      </tr>`).join('');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function cancelarVenta(id) {
+  if (!confirm(`¿Eliminar venta #${id}?`)) return;
+  try { await api('DELETE', `/ventas/${id}`); toast('Venta eliminada'); loadVentas(); }
+  catch (e) { toast(e.message, true); }
+}
+
+// ── Nueva Venta ──────────────────────────────────────────────────────────────
+function initNuevaVenta() {
+  _nvItems = [];
+  $('nv-items').innerHTML = '';
+  $('nv-total').textContent = 'TOTAL: $0.00';
+  $('nv-cliente').innerHTML = '<option value="">-- Sin cliente --</option>' +
+    _clientes.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+  $('nv-vendedor').innerHTML = '<option value="">-- Sin vendedor --</option>' +
+    _vendedores.map(v => `<option value="${v.id}">${v.nombre}</option>`).join('');
+  $('nv-prod').innerHTML = _productos.map(p =>
+    `<option value="${p.sku}" data-precio="${p.p_venta}" data-nombre="${p.nombre}">${p.sku} | ${p.nombre} | ${fmt(p.p_venta)}</option>`
+  ).join('');
+}
+
+function addItemVenta() {
+  const sel = $('nv-prod');
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt) return;
+  const cant = parseInt($('nv-cant').value) || 1;
+  const precio = parseFloat(opt.dataset.precio) || 0;
+  const item = { sku: opt.value, producto: opt.dataset.nombre, cant, precio, subtotal: cant * precio };
+  _nvItems.push(item);
+  renderNvItems();
+}
+
+function renderNvItems() {
+  $('nv-items').innerHTML = _nvItems.map((it, i) => `
+    <tr>
+      <td>${it.sku}</td><td>${it.producto}</td><td>${it.cant}</td>
+      <td>${fmt(it.precio)}</td><td>${fmt(it.subtotal)}</td>
+      <td><button class="btn btn-red" style="padding:2px 8px" onclick="_nvItems.splice(${i},1);renderNvItems()">✕</button></td>
+    </tr>`).join('');
+  const total = _nvItems.reduce((s, i) => s + i.subtotal, 0);
+  $('nv-total').textContent = `TOTAL: ${fmt(total)}`;
+}
+
+async function confirmarVenta() {
+  if (!_nvItems.length) { toast('Agrega al menos un ítem', true); return; }
+  const body = {
+    cliente_id: parseInt($('nv-cliente').value) || null,
+    vendedor_id: parseInt($('nv-vendedor').value) || null,
+    metodo: $('nv-metodo').value,
+    tipo: $('nv-tipo').value,
+    observacion: $('nv-obs').value,
+    items: _nvItems,
+  };
+  try {
+    const r = await api('POST', '/ventas/', body);
+    toast(`Venta #${r.id} registrada`);
+    showPage('ventas');
+  } catch (e) { toast(e.message, true); }
+}
+
+// ── Cta. Corriente ─────────────────────────────────────────────────────────────
+function initCta() {
+  const sel = $('cta-cliente');
+  sel.innerHTML = _clientes.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+  sel.onchange = loadCtaMovimientos;
+  loadCtaMovimientos();
+}
+
+async function loadCtaMovimientos() {
+  const cid = $('cta-cliente').value;
+  if (!cid) return;
+  try {
+    const data = await api('GET', `/cta-corriente/${cid}`);
+    const color = data.saldo > 0 ? 'var(--red)' : 'var(--accent)';
+    $('cta-saldo').style.color = color;
+    $('cta-saldo').textContent = `SALDO: ${fmt(data.saldo)}`;
+    $('cta-tbody').innerHTML = data.movimientos.map(m => `
+      <tr>
+        <td>${m.id}</td><td>${m.fecha}</td><td>${m.concepto}</td>
+        <td style="color:${m.monto < 0 ? 'var(--accent)' : 'var(--red)'}">${fmt(m.monto)}</td>
+      </tr>`).join('');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function registrarPago() {
+  const cid = $('cta-cliente').value;
+  const monto = parseFloat($('cta-monto').value);
+  if (!cid || !monto) { toast('Completá cliente y monto', true); return; }
+  try {
+    const r = await api('POST', `/cta-corriente/${cid}/pago`, { monto, observacion: $('cta-obs').value });
+    toast(`Pago registrado. Nuevo saldo: ${fmt(r.saldo)}`);
+    $('cta-monto').value = '';
+    loadCtaMovimientos();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ── Compras ────────────────────────────────────────────────────────────────
+async function loadCompras() {
+  const desde = $('c-desde').value || monthStart();
+  const hasta = $('c-hasta').value || today();
+  $('c-desde').value = desde; $('c-hasta').value = hasta;
+  try {
+    const rows = await api('GET', `/compras/?desde=${desde}&hasta=${hasta}`);
+    $('c-tbody').innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.id}</td><td>${r.fecha}</td><td>${r.proveedor || '—'}</td>
+        <td>${fmt(r.total)}</td><td>${r.estado}</td>
+      </tr>`).join('');
+  } catch (e) { toast(e.message, true); }
+}
+
+function initNuevaCompra() {
+  _ncItems = [];
+  $('nc-items').innerHTML = '';
+  $('nc-total').textContent = 'TOTAL: $0.00';
+  $('nc-prov').innerHTML = '<option value="">-- Sin proveedor --</option>' +
+    _proveedores.map(p => `<option value="${p.id}">${p.nombre}</option>`).join('');
+  $('nc-prod').innerHTML = _productos.map(p =>
+    `<option value="${p.sku}" data-costo="${p.costo}" data-nombre="${p.nombre}">${p.sku} | ${p.nombre}</option>`
+  ).join('');
+}
+
+function addItemCompra() {
+  const sel = $('nc-prod');
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt) return;
+  const cant = parseInt($('nc-cant').value) || 1;
+  const costo = parseFloat($('nc-costo').value) || parseFloat(opt.dataset.costo) || 0;
+  const item = { sku: opt.value, producto: opt.dataset.nombre, cant, costo, subtotal: cant * costo };
+  _ncItems.push(item);
+  renderNcItems();
+}
+
+function renderNcItems() {
+  $('nc-items').innerHTML = _ncItems.map((it, i) => `
+    <tr>
+      <td>${it.sku}</td><td>${it.producto}</td><td>${it.cant}</td>
+      <td>${fmt(it.costo)}</td><td>${fmt(it.subtotal)}</td>
+      <td><button class="btn btn-red" style="padding:2px 8px" onclick="_ncItems.splice(${i},1);renderNcItems()">✕</button></td>
+    </tr>`).join('');
+  $('nc-total').textContent = `TOTAL: ${fmt(_ncItems.reduce((s, i) => s + i.subtotal, 0))}`;
+}
+
+async function confirmarCompra() {
+  if (!_ncItems.length) { toast('Agrega al menos un ítem', true); return; }
+  const body = {
+    proveedor_id: parseInt($('nc-prov').value) || null,
+    observacion: $('nc-obs').value,
+    items: _ncItems,
+  };
+  try {
+    const r = await api('POST', '/compras/', body);
+    toast(`Compra #${r.id} registrada`);
+    await loadMasterData();
+    showPage('compras');
+  } catch (e) { toast(e.message, true); }
+}
+
+// ── Reportes ───────────────────────────────────────────────────────────────
+async function loadReportes() {
+  const desde = $('r-desde').value || monthStart();
+  const hasta = $('r-hasta').value || today();
+  $('r-desde').value = desde; $('r-hasta').value = hasta;
+  try {
+    const [kpis, fechas] = await Promise.all([
+      api('GET', `/reportes/kpis?desde=${desde}&hasta=${hasta}`),
+      api('GET', `/reportes/ventas-por-fecha?desde=${desde}&hasta=${hasta}`),
+    ]);
+    $('r-kpis').innerHTML = `
+      <div class="card"><div class="label">VENTAS TOTALES</div><div class="value" style="color:#2ecc71">${fmt(kpis.ventas_total)}</div></div>
+      <div class="card"><div class="label">TRANSACCIONES</div><div class="value" style="color:#3498db">${kpis.transacciones}</div></div>
+      <div class="card"><div class="label">TICKET PROMEDIO</div><div class="value" style="color:#9b59b6">${fmt(kpis.ticket_promedio)}</div></div>
+      <div class="card"><div class="label">GASTOS</div><div class="value" style="color:#e74c3c">${fmt(kpis.gastos_total)}</div></div>
+      <div class="card"><div class="label">UTILIDAD</div><div class="value" style="color:${kpis.utilidad >= 0 ? '#2ecc71' : '#e74c3c'}">${fmt(kpis.utilidad)}</div></div>`;
+    $('r-tbody').innerHTML = fechas.map(r => `
+      <tr>
+        <td>${r.fecha}</td><td>${r.transacciones}</td>
+        <td>${fmt(r.monto_total)}</td><td>${fmt(r.ticket_promedio)}</td>
+      </tr>`).join('');
+  } catch (e) { toast(e.message, true); }
+}
+
+function exportarExcel() {
+  const desde = $('r-desde').value || monthStart();
+  const hasta = $('r-hasta').value || today();
+  window.location.href = `/api/reportes/exportar-excel?desde=${desde}&hasta=${hasta}&token=${TOKEN}`;
+}
+
+// ── Bootstrap ──────────────────────────────────────────────────────────────
+if (TOKEN && USER_INFO) {
+  startApp();
+} else {
+  $('login-screen').style.display = 'flex';
+}
+</script>
+</body>
+</html>
