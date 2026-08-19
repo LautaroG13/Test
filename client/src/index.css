@@ -1,3 +1,29 @@
+:root {
+  --bg-app: #f4f5f7;
+  --bg-chat: #ffffff;
+  --text-main: #1b1f24;
+  --text-muted: #6b7280;
+  --border: #e5e7eb;
+  --bubble-bg: #f1f3f6;
+  --bubble-mine-bg: #dbeafe;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --input-bg: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  --bg-app: #0b0f17;
+  --bg-chat: #131826;
+  --text-main: #e5e7eb;
+  --text-muted: #9aa4b2;
+  --border: #232a3a;
+  --bubble-bg: #1c2333;
+  --bubble-mine-bg: #1e3a5f;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --input-bg: #0f1420;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -11,8 +37,9 @@ body,
 
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  background: #f4f5f7;
-  color: #1b1f24;
+  background: var(--bg-app);
+  color: var(--text-main);
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .loading {
@@ -101,6 +128,20 @@ body {
   max-width: 320px;
 }
 
+.theme-toggle {
+  background: #1f2937;
+  border: 1px solid #374151;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.theme-toggle:hover {
+  background: #232d42;
+}
+
 .body {
   display: flex;
   flex: 1;
@@ -166,7 +207,7 @@ body {
 }
 
 .channel-item.active {
-  background: #2563eb;
+  background: var(--accent);
   color: #fff;
 }
 
@@ -175,7 +216,7 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: #fff;
+  background: var(--bg-chat);
 }
 
 .chat-header {
@@ -183,7 +224,7 @@ body {
   align-items: center;
   gap: 10px;
   padding: 14px 20px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border);
 }
 
 .chat-title {
@@ -209,6 +250,10 @@ body {
 
 .chat-space-badge.clients {
   background: #10b981;
+}
+
+.chat-space-badge.dm {
+  background: #8b5cf6;
 }
 
 .messages {
@@ -245,13 +290,13 @@ body {
 }
 
 .message-body {
-  background: #f1f3f6;
+  background: var(--bubble-bg);
   border-radius: 10px;
   padding: 8px 12px;
 }
 
 .message.mine .message-body {
-  background: #dbeafe;
+  background: var(--bubble-mine-bg);
 }
 
 .message-meta {
@@ -268,7 +313,7 @@ body {
 
 .message-time {
   font-size: 11px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .message-text {
@@ -282,19 +327,21 @@ body {
   display: flex;
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border);
 }
 
 .composer input {
   flex: 1;
   padding: 10px 14px;
   border-radius: 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text-main);
   font-size: 14px;
 }
 
 .composer button {
-  background: #2563eb;
+  background: var(--accent);
   color: #fff;
   border: none;
   padding: 10px 18px;
@@ -304,7 +351,7 @@ body {
 }
 
 .composer button:hover {
-  background: #1d4ed8;
+  background: var(--accent-hover);
 }
 
 .no-channel {
@@ -312,5 +359,5 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #9ca3af;
+  color: var(--text-muted);
 }

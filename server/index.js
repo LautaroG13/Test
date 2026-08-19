@@ -42,12 +42,48 @@ function findUser(userId) {
   return USERS.find((u) => u.id === userId)
 }
 
+const isInternal = (user) => user && (user.role === 'admin' || user.role === 'employee')
+
+// Los chats 1:1 son, por ahora, solo entre gente interna (admin/empleados).
+// Un proveedor o cliente ya tiene su línea directa con la empresa en su
+// canal de espacio (providers/clients); sumarle DMs libres con cualquier
+// interno es una decisión de producto aparte (a quién le puede escribir),
+// así que lo dejamos afuera del prototipo hasta definirlo.
+function dmChannelId(userIdA, userIdB) {
+  return `dm:${[userIdA, userIdB].sort().join(':')}`
+}
+
+function findChannel(channelId) {
+  if (channelId.startsWith('dm:')) {
+    const parts = channelId.slice(3).split(':')
+    if (parts.length !== 2) return null
+    const [a, b] = parts
+    const userA = findUser(a)
+    const userB = findUser(b)
+    if (!isInternal(userA) || !isInternal(userB)) return null
+    return { id: channelId, space: 'dm', participantIds: [a, b] }
+  }
+  const all = buildChannels()
+  return [...all.internal, ...all.providers, ...all.clients].find((c) => c.id === channelId)
+}
+
 function canAccess(user, channel) {
   if (!user) return false
+  if (channel.space === 'dm') return channel.participantIds.includes(user.id)
   if (user.role === 'admin' || user.role === 'employee') return true
   if (user.role === 'provider') return channel.space === 'providers' && channel.orgId === user.orgId
   if (user.role === 'client') return channel.space === 'clients' && channel.orgId === user.orgId
   return false
+}
+
+function dmChannelsFor(user) {
+  if (!isInternal(user)) return []
+  return USERS.filter((u) => u.id !== user.id && isInternal(u)).map((u) => ({
+    id: dmChannelId(user.id, u.id),
+    space: 'dm',
+    name: `${u.name} — ${u.title}`,
+    participantIds: [user.id, u.id],
+  }))
 }
 
 function visibleChannelsFor(user) {
@@ -56,12 +92,8 @@ function visibleChannelsFor(user) {
     internal: all.internal.filter((c) => canAccess(user, c)),
     providers: all.providers.filter((c) => canAccess(user, c)),
     clients: all.clients.filter((c) => canAccess(user, c)),
+    dm: dmChannelsFor(user),
   }
-}
-
-function findChannel(channelId) {
-  const all = buildChannels()
-  return [...all.internal, ...all.providers, ...all.clients].find((c) => c.id === channelId)
 }
 
 const app = express()

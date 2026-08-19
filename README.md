@@ -18,6 +18,12 @@ plataforma, con separación de acceso por audiencia y una capa de
   Logística, Salud, Construcción, ...) se precargan los canales internos
   típicos de ese rubro (ej. Logística → Flota, Despachos). Proveedores y
   Clientes no cambian: son el núcleo genérico de la plataforma.
+- **Chats 1 a 1 ("Directos"):** además de los canales grupales, cualquier
+  admin/empleado puede tener una conversación privada con otro miembro del
+  equipo interno. (Los DMs con proveedores/clientes quedan fuera del
+  prototipo a propósito: requieren definir antes a qué empleado le puede
+  escribir cada contacto externo.)
+- **Modo oscuro/claro**, con preferencia guardada en el navegador.
 - **Mensajería en tiempo real** vía WebSocket.
 
 Este prototipo usa datos en memoria (sin base de datos ni login real) para

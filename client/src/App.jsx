@@ -5,7 +5,14 @@ const SPACES = [
   { key: 'internal', label: 'Interno', hint: 'Equipo de la empresa' },
   { key: 'providers', label: 'Proveedores', hint: 'Un canal privado por proveedor' },
   { key: 'clients', label: 'Clientes', hint: 'Un canal privado por cliente' },
+  { key: 'dm', label: 'Directos', hint: '1 a 1 con el equipo interno' },
 ]
+
+function getPreferredTheme() {
+  const saved = localStorage.getItem('theme')
+  if (saved === 'light' || saved === 'dark') return saved
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
 
 function initials(name) {
   return name.slice(0, 2).toUpperCase()
@@ -27,7 +34,8 @@ export default function App() {
   const [sectors, setSectors] = useState([])
   const [users, setUsers] = useState([])
   const [currentUserId, setCurrentUserId] = useState('u-admin')
-  const [channels, setChannels] = useState({ internal: [], providers: [], clients: [] })
+  const [theme, setTheme] = useState(getPreferredTheme)
+  const [channels, setChannels] = useState({ internal: [], providers: [], clients: [], dm: [] })
   const [selectedChannelId, setSelectedChannelId] = useState(null)
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
@@ -44,6 +52,11 @@ export default function App() {
     }
     return null
   }, [channels, selectedChannelId])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    localStorage.setItem('theme', theme)
+  }, [theme])
 
   // Carga inicial de la empresa/usuarios (una sola vez).
   useEffect(() => {
@@ -63,7 +76,7 @@ export default function App() {
     getChannels(currentUserId).then(({ channels }) => {
       if (cancelled) return
       setChannels(channels)
-      const firstAvailable = channels.internal[0] || channels.providers[0] || channels.clients[0]
+      const firstAvailable = channels.internal[0] || channels.providers[0] || channels.clients[0] || channels.dm[0]
       setSelectedChannelId(firstAvailable ? firstAvailable.id : null)
     })
 
@@ -162,6 +175,14 @@ export default function App() {
             ))}
           </select>
         </div>
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          title="Cambiar tema"
+        >
+          {theme === 'dark' ? '☀️' : '🌙'}
+        </button>
       </header>
 
       <div className="body">
